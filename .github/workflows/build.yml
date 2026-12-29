@@ -1,0 +1,35 @@
+name: APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build APK
+        run: |
+          if [ -f index.zip ]; then unzip -o -q index.zip; fi
+          rm -rf proj && mkdir proj && cd proj && unzip -q ../tomasa.zip
+          if [ -f ../index.html ]; then cp ../index.html app/src/main/assets/index.html; fi
+          export VCODE=$((100 + GITHUB_RUN_NUMBER))
+          export VNAME=$(grep -o 'v20[0-9.]*-[a-z]*' app/src/main/assets/index.html | head -1)
+          gradle assembleRelease --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk ../TomasaTV.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TomasaTV
+          path: TomasaTV.apk
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ github.run_number }}" TomasaTV.apk --title "Tomaşa TV ${{ github.run_number }}" --notes "APK" --latest
